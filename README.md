@@ -12,3 +12,11 @@ Funcionalidad de poder visualizar las llegadas al aeropuerto de Barcelona añadi
 
 Link al vídeo:
 https://drive.google.com/file/d/1GdJbNmvvFvzw7DresCIN_d72SIqYYOee/view
+
+
+## Versión 3
+
+Toda la parte del aeropuerto de Barcelona, asignar puertas de embarque a vuelos según ciertos criterios añadida. También incluidos los plots en la interfaz, ya que antes no estaban integrados. Falta hacer lo mismo con los mapas de Google Earth.
+
+Link al vídeo:
+https://drive.google.com/file/d/1hCsrn79T5oqKXvmEWfCrKPC7AYvolDuP/view?usp=sharing

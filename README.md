@@ -36,3 +36,4 @@ T1: [████████░░] 78%  ⚠️     T2: [████░░░�
 5. Dashboard de estadísticas — Al pulsar el botón del dashboard, el panel de gráficos muestra 6 tarjetas con métricas calculadas de los datos: total de vuelos del día, hora punta, aerolínea más activa, % vuelos Schengen, vuelo de mayor distancia y hora con más puertas ocupadas.
 
 Link al vídeo:
+https://drive.google.com/file/d/1Gio90GCrM4219bWvxPmOkL3_erOXTJ0y/view?usp=sharing

@@ -3,7 +3,7 @@
 import matplotlib.pyplot as pyplot
 import os
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import messagebox
 
 #Creamos una clase que usaremos para definir los datos de cada aeropuerto.
 
@@ -141,6 +141,7 @@ def LoadAirports(filename):
     #Abrimos el archivo en 'read' y creamos una lista con todas las líneas, que son cada aeropuerto con sus datos de latitud y longitud. Formato: BIKF N635906 W0223620
     file = open(filename, 'r')
     lines = file.readlines()
+    file.close()
     airports = []
     #Cada aeropuerto en la lista 'lines' lo añadimos a una lista 'airports' como lista, con las componentes del código ICAO del aeropuerto y las coordenadas en grados decimales.
     for i in range(1, len(lines)):
@@ -172,6 +173,8 @@ def SaveSchengenAirports(airports, filename):
         for airport in schengen_airports:
             lat, lon = FormatDecimals(airport.latitude, airport.longitude)
             file.write("\n" + airport.icao + " " + lat + " " + lon)
+
+        file.close()
 
     except IndexError:
         messagebox.showinfo("Información", "Error en la lista de introducción 'airports' en 'SaveSchengenAirports'.")
@@ -212,7 +215,7 @@ def RemoveAirport (airports, code):
         airports.pop(i)
 
     else:
-        messagebox.showinfo("Información", "El aeropuerto no estaba en la lista.")
+        messagebox.showinfo("Información", "Aeropuerto no encontrado. Si no hay ningún aeropuerto, se pueden importar aeropuertos mediante el botón 'Cargar aeropuertos' y seleccionando el fichero 'Airports.txt'.")
 
 #Creamos un gráfico de los aeropuertos Schengen y no Schengen.
 
@@ -260,30 +263,3 @@ def GetAirport(airports, icao_code):
         return airports[i]
     else:
         return None
-
-
-def examen():
-    examen = []
-    file = open("Airports.txt", "r")
-    lines = file.readlines()
-    file.close()
-
-    for i in range(1, len(lines)):
-        line = lines[i].split()
-        icao = line[0]
-        lat  = line[1]   # Ej: "N635906"
-        lon  = line[2]   # Ej: "E0041307"
-
-        lat_ok = False
-        lon_ok = False
-        # Condición: latitud empieza por N seguida de dígito par,
-        #            longitud empieza por E seguida de dígito impar.
-        if lat[0] == 'N' and int(lat[1]) % 2 == 0:
-            lat_ok = True
-        if lon[0] == 'E' and int(lon[1]) % 2 == 1:
-            lon_ok = True
-
-        if lat_ok and lon_ok:
-            examen.append([icao, lat, lon])
-
-    return examen

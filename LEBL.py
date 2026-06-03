@@ -4,6 +4,9 @@ from tkinter import messagebox
 
 from airport import IsSchengenAirport
 
+from aircraft import NightAircraft
+import matplotlib.pyplot as pyplot
+
 
 #Empezamos creando las clases que usaremos para las terminales.
 
@@ -192,6 +195,7 @@ Para determinar cual es el BoardingArea correcto, comprueba lo siguiente:
 - La aerolínea esta incluída en la lista de aerolíneas de la terminal. Con la función SearchTerminal.
 - La BoardingArea es Schengen o no Schengen en función del aeropuerto de origen.
 En el caso de que se cumplan estas condiciones, asignará en la primera gate disponible el avión, cambiando el boolean de ocuppancy y el ID del vuelo. En caso contrario, saldrá un error.
+IMP: Si se asigna la puerta la función devuelve True, si no se asigna una puerta devuelve False.
 """
 
 def AssignGate(bcn, aircraft):
@@ -208,8 +212,11 @@ def AssignGate(bcn, aircraft):
             else:
                 i = i + 1
 
-        # Determinamos si el vuelo necesita zona Schengen o no, solo una vez
-        needs_schengen = IsSchengenAirport(aircraft.origin)
+        # Determinamos si el vuelo necesita zona Schengen o no, dependiendo si el aeropuerto de origen o de destino són Schengen o no
+        if aircraft.origin != "":
+            needs_schengen = IsSchengenAirport(aircraft.origin)
+        else:
+            needs_schengen = IsSchengenAirport(aircraft.destination)
 
         # Buscamos la primera gate libre en el boarding area correcto
         gate_assigned = False
@@ -223,15 +230,118 @@ def AssignGate(bcn, aircraft):
                         area.gates[i2].occupancy = True
                         area.gates[i2].aircraft_id = aircraft.id
                         gate_assigned = True
-                        print("Gate asignada:", area.gates[i2].name)
                     else:
                         i2 = i2 + 1
             i = i + 1
-
-        if not gate_assigned:
+        if gate_assigned:
+            resultado = True
+        else:
+            resultado = False
             if needs_schengen:
                 tipo = "Schengen"
             else:
                 tipo = "no Schengen"
-
             print("Error", f"No hay gates {tipo} disponibles.")
+        return resultado
+"""
+Función que, a partir de un objeto de clase BarcelonaAP y una lista de aviones, asigna una puerta de embarque a cada avión de la lista (mediante la función AssignGate)
+sólo si el avión reúne la siguiente condición:
+- Que sea sólo de salida, es decir, que no tenga datos de llegada.
+"""
+def AssignNightGates(bcn, aircrafts):
+    if aircrafts == []:
+        print("ERROR LEBL.py: AssignNightGates. La lista de aviones de entrada está vacía.")
+    else:
+        for aircraft in aircrafts:
+            if aircraft.landing_time == "" and aircraft.departure_time != "":
+                AssignGate(bcn, aircraft)
+
+"""
+Función que recibe un objeto de clase BarcelonaAP y la id de una aeronave. Libera la puerta de embarque en la que está la aeronave.
+Si la aeronave no se encuentra en ninguna puerta sale un error.
+"""
+def FreeGate (bcn, id):
+    encontrado = False
+    #Encontramos la gate donde se encuentra la aeronave
+    for terminal in bcn.terminals:
+        for boarding_area in terminal.boardingAreas:
+            for gate in boarding_area.gates:
+                if gate.aircraft_id == id:
+                    # Liberamos la gate que contiene la aeronave
+                    encontrado = True
+                    gate.aircraft_id = ""
+                    gate.occupancy = False
+    if not encontrado:
+        print(f"La aeronave {id} no se encuentra asignada en ninguna puerta de embarque.")
+
+"""
+Recibe un objeto BarcelonaAP, una lista de aviones y una hora exacta (formato hh:mm).
+Primero libera las puertas de los aviones que ya han salido antes de esa hora.
+Luego asigna puertas a los aviones que aterrizan en el intervalo de una hora a partir de la hora recibida.
+Devuelve el número de aviones que no han podido ser asignados por falta de puertas disponibles.
+"""
+
+def AssignGatesAtTime(bcn, aircrafts, time):
+    no_asignados = 0
+    current_hour = int(time.split(":")[0])
+
+    # Liberamos las puertas de los aviones que ya han salido antes de esta hora
+    for aircraft in aircrafts:
+        if aircraft.departure_time != "":
+            if int(aircraft.departure_time.split(":")[0]) < current_hour:
+                FreeGate(bcn, aircraft.id)
+
+    # Asignamos puertas a los aviones que aterrizan en esta hora
+    for aircraft in aircrafts:
+        if aircraft.landing_time != "":
+            if int(aircraft.landing_time.split(":")[0]) == current_hour:
+                if not AssignGate(bcn, aircraft):
+                    no_asignados = no_asignados + 1
+
+    return no_asignados
+
+"""
+Recibe un objeto BarcelonaAP y una lista de aviones del día.
+El estado inicial de bcn debe corresponder al inicio del día, es decir, solo con los aviones nocturnos asignados.
+Genera un gráfico con el número de puertas ocupadas en cada terminal y el número de aviones
+no asignados por falta de puertas, para cada hora del día.
+"""
+def PlotDayOccupancy(bcn, aircrafts):
+    # 1. LIMPIEZA TOTAL: Aseguramos que el aeropuerto empieza el día completamente vacío
+    for terminal in bcn.terminals:
+        for area in terminal.boardingAreas:
+            for gate in area.gates:
+                gate.occupancy = False
+                gate.aircraft_id = ""
+
+    # 2. ESTADO INICIAL (00:00): Obtenemos y asignamos SOLO los aviones que pasan la noche
+    nocturnos = NightAircraft(aircrafts)
+    AssignNightGates(bcn, nocturnos)
+
+    hours = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+    gates_ocupadas_t1 = [0] * 24
+    gates_ocupadas_t2 = [0] * 24
+    aviones_no_asignados = [0] * 24
+
+    # 3. SIMULACIÓN: Hora por hora
+    for i in range(len(hours)):
+        no_asignados = AssignGatesAtTime(bcn, aircrafts, f"{hours[i]}:00")
+        aviones_no_asignados[i] = no_asignados
+
+        # Encontramos el número de gates ocupadas en la T1 y T2 en esta hora exacta
+        for terminal in bcn.terminals:
+            for boarding_area in terminal.boardingAreas:
+                for gate in boarding_area.gates:
+                    if gate.occupancy:
+                        if terminal.name == "T1":
+                            gates_ocupadas_t1[i] = gates_ocupadas_t1[i] + 1
+                        elif terminal.name == "T2":
+                            gates_ocupadas_t2[i] = gates_ocupadas_t2[i] + 1
+
+    print("Horas:", hours)
+    print("Ocupación T1:", gates_ocupadas_t1)
+    print("Ocupación T2:", gates_ocupadas_t2)
+    print("Vuelos no asignados:", aviones_no_asignados)
+
+    return hours, gates_ocupadas_t1, gates_ocupadas_t2, aviones_no_asignados
+

@@ -10,24 +10,27 @@ from tkinter import messagebox
 #Creamos la clase que usaremos para describir a los vuelos con todos sus datos.
 
 class Aircraft:
-    def __init__(self, aircraft_id, airline, origin, landing_time):
+    def __init__(self, aircraft_id, airline, origin="", landing_time="", destination="", departure_time=""):
         self.id = aircraft_id
         self.airline = airline
         self.origin = origin
         self.landing_time = landing_time
+        self.destination = destination
+        self.departure_time = departure_time
 
-#Esta función nos permetrá cargar los datos de un fichero con la información de las llegadas.
+#Esta función nos permitirá cargar los datos de un fichero con la información de las llegadas.
 
 def LoadArrivals(filename):
     file = open(filename, 'r')
     lines = file.readlines()
+    file.close()
     arrivals = []
     wrong_lines = 0
 
     #Leemos las líneas guardadas en la lista 'lines'.
 
     if len(lines) == 0:
-        messagebox.showinfo("Error", "Empty file, could not load information.")
+        messagebox.showinfo("Error", "Fichero vacío, no se ha podido cargar.")
     else:
         for i in range(1, len(lines)):
             line = lines[i]
@@ -77,8 +80,7 @@ def PlotArrivals(arrivals):
         return hours, frequencies
 
     else:
-        messagebox.showinfo("Error", "La lista está vacía.")
-        #todo conectar a función popup con mensaje error.
+        messagebox.showinfo("Error", "No hay información sobre llegadas. Para importar información sobre llegadas, pulse el botón 'Cargar llegadas' y seleccione el fichero 'Arrivals.txt'.")
 
 #Esta función guarda las llegadas en un fichero.
 
@@ -96,10 +98,9 @@ def SaveFlights(arrivals, filename):
             if aircraft.airline == " ":
                 aircraft.airline = "-"
             file.write(f"{aircraft.id} {aircraft.origin} {aircraft.landing_time} {aircraft.airline}\n")
+        file.close()
     else:
-        messagebox.showinfo("Error", "La lista de vuelos està vacía.")
-
-# todo: Para última versión, añadir filtro de aerolíneas a enseñar en el gráfico.
+        messagebox.showinfo("Error", "No hay información sobre llegadas. Para importar información sobre llegadas, pulse el botón 'Cargar llegadas' y seleccione el fichero 'Arrivals.txt'.")
 
 #Esta función genera un gráfico con el número de llegadas de cada aerolínea.
 
@@ -113,7 +114,6 @@ def PlotAirlines(arrivals):
         for aircraft in arrivals:
             i = airlines.index(aircraft.airline)
             flights_per_airline[i] = flights_per_airline[i] + 1
-        # todo: hay tantas aerolíneas que se solapan en el gráfico
         return airlines, flights_per_airline
     else:
         messagebox.showinfo("Error", "La lista de vuelos està vacía.")
@@ -163,11 +163,6 @@ def LongDistanceArrivals(arrivals, airports):
             long_distance_arrivals.append(aircraft)
     return long_distance_arrivals
 
-#todo: para versión final, enseñar también aeropuertos con trayectórias al mismo tiempo.
-#todo: Añadir mensaje error si no encuentra la información para el fichero kml.
-#todo: Solo crear fichero mapa trayectorias en la carpeta de la versión V2.
-#todo: Tanto versión 1 como 2, que los gráficos y Google Earth salgan en un espacio integrado en la interfaz.
-
 #Función que nos da el mapa de las trayectorias de las llegadas a Barcelona.
 
 def MapFlights(arrivals, airports):
@@ -190,3 +185,80 @@ def MapFlights(arrivals, airports):
     kml_file.write('</Document>\n</kml>')
     kml_file.close()
     os.startfile("flights_map.kml")
+
+"""
+Función que abre un archivo indicado en el input, que contiene la información sobre las salidas. A partir de este crea una lista de vuelos que salen.
+CONSIDERACIONES:
+- Como el archivo sólo contiene datos relativos a la salida, habrá variables del objeto Aircraft que estarán vacías.
+- Si el archivo no existe, la función devuelve un error y una lista vacía.
+- Se omite cualquier línea que no contenga al menos 4 datos para evitar errores de ejecución.
+"""
+def LoadDepartures(filename):
+    try:
+        file = open(filename, "r")
+        salidas = []
+        categorias = file.readline()
+        linea = file.readline().strip()
+        while linea != "":
+            contenido = linea.split()
+            # Condicional de seguridad: comprobamos que haya al menos 4 elementos
+            if len(contenido) >= 4:
+                aircraft_id = contenido[0]
+                destination = contenido[1]
+                departure_time = contenido[2]
+                airline = contenido[3]
+                salidas.append(Aircraft(aircraft_id, airline, destination=destination, departure_time=departure_time))
+            else:
+                # Imprimir en consola si encuentra una línea defectuosa
+                print(f"ADVERTENCIA aircraft.py: Línea ignorada por formato incorrecto.")
+            linea = file.readline().strip()
+    except FileNotFoundError:
+        print("ERROR: El archivo de salidas no ha sido encontrado.")
+        salidas = []
+    return salidas
+
+# Función necesaria para la función MergeMovements que viene a continuación. Básicamente transforma tiempo de formato hh:mm a minutos para en la función MergeMovements asegurarnos que la salida se produce después de la llegada.
+def TimeToMinutes(time_str):
+    if not time_str:
+        return -1
+    parts = time_str.split(':')
+    return int(parts[0]) * 60 + int(parts[1])
+
+"""
+Función que recibe dos listas: arrivals y departures. Devuelve una nueva lista con la información completa de los vuelos.
+En caso de que el avión tenga llegada y salida, se fusionarán los datos en un solo objeto, si la hora de llegada es antes de la hora de salida. En caso de que el avión sólo tenga entrada o sólo tenga salida se incluirá en la lista sin cambios.
+En el caso concreto en el que el avión tenga llegada y salida, pero que la salida sea antes que la llegada, se incluirán por separado. Siendo el de salida un NightAircraft.
+"""
+def MergeMovements(arrivals, departures):
+    aircrafts = []
+    remaining_arrivals = arrivals.copy()  # copia para poder modificar
+    remaining_departures = departures.copy()
+
+    for arrival in arrivals:
+        for departure in departures:
+            if departure.id == arrival.id and arrival in remaining_arrivals and departure in remaining_departures and TimeToMinutes(arrival.landing_time) < TimeToMinutes(departure.departure_time):
+                aircrafts.append(Aircraft(arrival.id, arrival.airline, arrival.origin, arrival.landing_time, departure.destination, departure.departure_time))
+                remaining_arrivals.remove(arrival)
+                remaining_departures.remove(departure)
+
+    for arrival in remaining_arrivals:
+        aircrafts.append(arrival)
+    for departure in remaining_departures:
+        aircrafts.append(departure)
+
+    return aircrafts
+
+"""
+Función que, a partir de una lista de aircrafts (cómo la que devuelve MergeMovements), devuelve otra con los aviones que solo tengan salida.
+Si la lista de entrada está vacía, sale un error en consola.
+"""
+def NightAircraft(aircrafts):
+    if aircrafts == []:
+        night_aircrafts = None
+        print("ERROR aircraft.py: NightAircraft. La lista de aviones está vacía.")
+    else:
+        night_aircrafts = []
+        for aircraft in aircrafts:
+            if aircraft.landing_time == "" and aircraft.departure_time != "":
+                night_aircrafts.append(aircraft)
+    return night_aircrafts
